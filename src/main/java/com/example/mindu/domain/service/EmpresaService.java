@@ -10,6 +10,7 @@ public interface EmpresaService {
     Empresa buscarPorId(String id);
     Matricula validarMatricula(String codigo);
     Empresa atualizarPerfil(String id, com.example.mindu.application.empresas.EmpresaPerfilDTO dto);
+    Empresa atualizarImagens(String id, byte[] foto, byte[] fotoBanner);
     List<Matricula> gerarMatriculas(String empresaId, int quantidade); // RF06, RN09
     List<Matricula> listarMatriculas(String empresaId);
 }

@@ -63,6 +63,15 @@ public class EmpresaServiceImpl implements EmpresaService {
     }
 
     @Override
+    @Transactional
+    public Empresa atualizarImagens(String id, byte[] foto, byte[] fotoBanner) {
+        Empresa empresa = buscarPorId(id);
+        if (foto != null) empresa.setFoto(foto);
+        if (fotoBanner != null) empresa.setFotoBanner(fotoBanner);
+        return repository.save(empresa);
+    }
+
+    @Override
     public Matricula validarMatricula(String codigo) {
         Matricula m = matriculaRepository.findByCodigoIgnoreCase(codigo.trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Matrícula inválida"));
