@@ -7,10 +7,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.util.List;
+import java.io.IOException;
+import com.example.mindu.infra.security.ImageUploadService;
 
 @RestController
 @RequestMapping("/v1/empresas")
@@ -20,6 +24,7 @@ public class EmpresaController {
     private final EmpresaService service;
     private final EmpresaMapper mapper;
     private final ResourceAccessService access;
+    private final ImageUploadService imageUploadService;
 
     // RF05 — cadastro de Empresa. Rota pública (permitAll no SecurityConfig).
     @PostMapping
@@ -52,6 +57,32 @@ public class EmpresaController {
     public ResponseEntity<EmpresaDTO> atualizarMinhaEmpresa(@RequestBody @Valid EmpresaPerfilDTO dto, @AuthenticationPrincipal String email) {
         String id = access.empresaIdDoUsuario(email);
         return ResponseEntity.ok(mapper.toDTO(service.atualizarPerfil(id, dto)));
+    }
+
+    @PatchMapping(value = "/me/imagens", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<EmpresaDTO> atualizarMinhasImagens(
+            @RequestParam(value = "foto", required = false) MultipartFile foto,
+            @RequestParam(value = "fotoBanner", required = false) MultipartFile fotoBanner,
+            @AuthenticationPrincipal String email) throws IOException {
+        String id = access.empresaIdDoUsuario(email);
+        return ResponseEntity.ok(mapper.toDTO(service.atualizarImagens(id,
+                imageUploadService.normalizar(foto), imageUploadService.normalizar(fotoBanner))));
+    }
+
+    @GetMapping(value = "/{id}/foto", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> foto(@PathVariable String id, @AuthenticationPrincipal String email) {
+        access.exigirEmpresaDona(id, email);
+        byte[] imagem = service.buscarPorId(id).getFoto();
+        if (imagem == null || imagem.length == 0) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff").body(imagem);
+    }
+
+    @GetMapping(value = "/{id}/banner", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> banner(@PathVariable String id, @AuthenticationPrincipal String email) {
+        access.exigirEmpresaDona(id, email);
+        byte[] imagem = service.buscarPorId(id).getFotoBanner();
+        if (imagem == null || imagem.length == 0) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff").body(imagem);
     }
 
     @PatchMapping("/{id}")

@@ -57,4 +57,10 @@ public class Empresa extends Usuario {
     private LocalDate fimVigenciaPlano;
 
     private Integer diaPagamento;
+
+    @Column(columnDefinition = "bytea")
+    private byte[] foto;
+
+    @Column(columnDefinition = "bytea")
+    private byte[] fotoBanner;
 }

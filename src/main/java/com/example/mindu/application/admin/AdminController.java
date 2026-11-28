@@ -101,6 +101,17 @@ public class AdminController {
                 .body(imagem);
     }
 
+    @GetMapping(value = "/profissionais/{id}/banner", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> bannerProfissional(@PathVariable String id) {
+        var profissional = profissionalService.buscarPorId(id);
+        byte[] imagem = profissional.getFotoBanner();
+        if (imagem == null || imagem.length == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner não encontrado");
+        }
+        return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.IMAGE_PNG).body(imagem);
+    }
+
     @GetMapping("/clientes")
     public ResponseEntity<List<ClienteDTO>> clientes(
             @RequestParam(required = false) StatusCadastroCliente status,
