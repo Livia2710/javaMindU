@@ -39,6 +39,9 @@ spring:
           writetimeout: 5000
 
 
+server:
+  port: ${SERVER_PORT:8080}
+
 mindu:
   login:
     limite-por-minuto: ${MINDU_LOGIN_LIMITE_POR_MINUTO:10}

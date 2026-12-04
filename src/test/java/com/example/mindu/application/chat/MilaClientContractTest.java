@@ -65,6 +65,22 @@ class MilaClientContractTest {
         assertTrue(body.get().contains(new String(audioBytes, StandardCharsets.UTF_8)));
     }
 
+    @Test
+    void sendsAudioToTranscriptionEndpointWithoutChatFields() throws Exception {
+        AtomicReference<String> contentType = new AtomicReference<>();
+        AtomicReference<String> body = new AtomicReference<>();
+        withServer("/transcribe", contentType, body, () -> {
+            var response = new MilaClient(serverUrl.get(), "", 5).transcribeAudio(
+                    new MockMultipartFile("file", "sample.m4a", "audio/mp4", new byte[]{1, 2, 3}));
+            assertEquals("Olá.", response.path("transcription").asString());
+            assertEquals(1, response.size());
+        });
+        assertTrue(contentType.get().startsWith("multipart/form-data;"));
+        assertTrue(body.get().contains("name=\"file\"; filename=\"sample.m4a\""));
+        assertFalse(body.get().contains("name=\"history\""));
+        assertFalse(body.get().contains("name=\"message\""));
+    }
+
     private final ThreadLocal<String> serverUrl = new ThreadLocal<>();
 
     private void withServer(String path, AtomicReference<String> contentType,
@@ -73,7 +89,10 @@ class MilaClientContractTest {
         server.createContext(path, exchange -> {
             contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
             body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] response = RESPONSE.getBytes(StandardCharsets.UTF_8);
+            String responseJson = path.equals("/transcribe")
+                    ? "{\"transcription\":\"Olá.\"}"
+                    : RESPONSE;
+            byte[] response = responseJson.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, response.length);
             exchange.getResponseBody().write(response);

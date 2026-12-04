@@ -1,7 +1,13 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   sql:
     init:
       mode: always
       schema-locations: classpath:db/manual/security-hardening.sql
   jpa:
     defer-datasource-initialization: true
+
+server:
+  # Keep the IntelliJ instance separate from the local Compose API.
+  port: ${SERVER_PORT:8081}
