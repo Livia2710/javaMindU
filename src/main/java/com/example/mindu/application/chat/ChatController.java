@@ -36,4 +36,9 @@ public class ChatController {
     ) throws IOException {
         return milaClient.sendAudio(file, message, history);
     }
+
+    @PostMapping(value = "/transcricao", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public JsonNode transcrever(@RequestPart("file") MultipartFile file) throws IOException {
+        return milaClient.transcribeAudio(file);
+    }
 }

@@ -35,18 +35,26 @@ docker compose -f docker-compose.local.yml up --build
 
 A API ficará em `http://localhost:8080/`. O banco usa o volume `mindu_local_pgdata`. Para encerrar, pressione Ctrl+C e execute `docker compose -f docker-compose.local.yml down`; isso preserva o volume do banco.
 
+### IntelliJ
+
+Na configuração Run/Debug, ative o perfil Spring `local` e defina o diretório de trabalho como a raiz deste repositório. O perfil local importa automaticamente o `.env` dessa pasta. O PostgreSQL precisa estar acessível em `localhost:5432`. Como alternativa, configure as variáveis necessárias diretamente na Run Configuration.
+
+`SERVER_PORT` escolhe a porta HTTP. O perfil local usa `8081` por padrão no IntelliJ; o Compose fixa a API do container em `8080`. Assim, as duas instâncias podem subir ao mesmo tempo. O emulador Android continua apontando para `10.0.2.2:8080` e, portanto, usa a instância Docker. Para usar a API do IntelliJ no site ou em outro cliente, configure a URL desse cliente para `http://localhost:8081`. O PostgreSQL configurado em `SPRING_DATASOURCE_URL` também precisa estar acessível ao processo do IntelliJ.
+
 ### Variáveis locais
 
 | Variável | Obrigatória | Uso |
 | :--- | :--- | :--- |
 | `MINDU_ADMIN_SENHA` | Sim | Senha inicial do administrador local. |
-| `MILA_API_KEY` | Não | Chave usada pela API ao chamar a Mila. Sem Mila, as rotas `/v1/chat/**` retornam 502 no formato padrão. |
+| `MILA_API_KEY` | Não em desenvolvimento; sim fora dele | Chave usada pela API ao chamar a Mila. Vazia só é aceitável em desenvolvimento. Fora dele, configure a mesma chave não vazia nos dois serviços. A Mila rejeita chave vazia em produção; o backend Java ainda aceita variável definida como vazia e não envia o header, portanto a configuração de produção precisa garantir esse valor. Sem Mila, as rotas `/v1/chat/**` retornam 502 no formato padrão. |
 | `CORS_ORIGENS` | Não | Origens de navegador separadas por vírgula; por padrão: `http://localhost:5173`, `http://localhost:3000` e `https://mind-u-pi.vercel.app`. |
 | `MINDU_LOGIN_LIMITE_POR_MINUTO` | Não | Limite de login por IP; padrão 10 por minuto. |
 | `MILA_BUILD_CONTEXT` | Não | Caminho para o clone da Mila, necessário ao ativar o profile `mila`. |
 | `MILA_ENV_FILE` | Não | Caminho do arquivo de ambiente da Mila, necessário ao ativar o profile `mila`. |
 | `GROQ_API_KEY` | Não | Chave usada pela Mila quando sua configuração exigir Groq. Deve ficar somente no ambiente local. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Obrigatórias para inicialização local/recuperação por e-mail | Configure valores no `.env`; nunca os publique. `SMTP_HOST` sem valor impede a resolução das propriedades do contexto Spring. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Obrigatórias para inicialização local/recuperação por e-mail | Configure valores no `.env` ou na Run Configuration; nunca os publique. `SMTP_HOST` sem valor impede a resolução das propriedades do contexto Spring. |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | Obrigatórias se os padrões locais não servirem | Conexão com PostgreSQL. |
+| `MINDU_JWT_SECRET`, `MINDU_CRIPTOGRAFIA_CHAVE` | Opcionais no perfil local; obrigatórias em produção | Segredos de autenticação e criptografia. Não reutilize valores de desenvolvimento em produção. |
 | `MINDU_RESET_PASSWORD_URL` | Para montar o link | URL da página do front que receberá o token como `?token=...`; localmente, use a rota de redefinição disponibilizada pelo front. |
 
 ### Ativar a Mila (opcional)
@@ -68,6 +76,8 @@ O contexto padrão é `./mila` e o arquivo de ambiente padrão é `./mila.env`; 
 
 O `docker-compose.yml` da raiz é configuração auxiliar de infraestrutura (PostgreSQL, pgAdmin e Mila opcional), não inicia a API. Para o fluxo cotidiano, use exclusivamente o comando `docker-compose.local.yml` acima. A Mila auxiliar no Compose da raiz também utiliza o profile `mila` e as mesmas variáveis de contexto e arquivo de ambiente.
 
+O chat do app e do site usa `POST /v1/chat` para texto. O ditado por áudio envia multipart com o campo `file` para `POST /v1/chat/transcricao`; a API encaminha a gravação a `POST /transcribe` na Mila e devolve somente `{ "transcription": "..." }`. O cliente insere a transcrição no campo para revisão e envio manual. `POST /v1/chat/audio` continua disponível para a experiência que envia áudio e recebe a resposta da Mila.
+
 ## Formato de erros
 
 As respostas de erro seguem JSON com `erro`, uma mensagem legível. Erros de validação incluem também `campos`, um mapa de nome do campo para mensagem. Por exemplo: `{"erro":"Erro de validação","campos":{"email":"deve ser um endereço de e-mail válido"},"status":400}`.
@@ -86,6 +96,8 @@ As respostas de erro seguem JSON com `erro`, uma mensagem legível. Erros de val
 ## CORS
 
 `CORS_ORIGENS` configura as origens de navegador aceitas, separadas por vírgula. O padrão contempla `http://localhost:5173`, `http://localhost:3000` e `https://mind-u-pi.vercel.app`. Para habilitar um preview da Vercel ou outro domínio, inclua sua URL completa nessa variável, por exemplo `CORS_ORIGENS=http://localhost:5173,https://seu-preview.vercel.app`, e reinicie a API.
+
+O site Vite em `http://localhost:5173` já está coberto pelo padrão; não é necessário alterar CORS para essa origem.
 
 O navegador pode ler os headers expostos `X-Total-Count`, `X-Page`, `X-Page-Size`, `X-Total-Pages` e `Retry-After`. Os quatro primeiros contêm metadados de paginação; `Retry-After` informa quando tentar novamente após um 429. O aplicativo Android nativo usa Retrofit/OkHttp e não depende de CORS; CORS é uma regra aplicada pelos navegadores.
 
@@ -151,6 +163,6 @@ Uma conta autenticada pode abrir uma solicitação com `POST /v1/conta/solicitac
 
 ## Testes e modelagem
 
-Para executar os testes automatizados do backend no Windows, rode `.\mvnw.cmd test` na raiz. Eles usam configuração de teste e não enviam e-mails reais. Se o contexto Spring falhar por propriedade ausente, confira `SMTP_HOST` no ambiente de teste: essa propriedade é resolvida na inicialização mesmo quando o teste não usa SMTP.
+Para executar os testes automatizados do backend no Windows, rode `\.mvnw.cmd test` na raiz. O teste de contexto usa valores SMTP fictícios e uma URL local; ele não conecta nem envia e-mails reais.
 
 Na [página de documentação](https://livia2710.github.io/docsMindU/) você também encontrará os botões para baixar a coleção do Postman e o artefato de modelagem do banco, regras de negócio e diagramas de casos de uso.

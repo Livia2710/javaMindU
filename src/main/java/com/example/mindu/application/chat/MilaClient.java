@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -64,6 +65,29 @@ public class MilaClient {
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form)
                 .retrieve().body(JsonNode.class);
+    }
+
+    public JsonNode transcribeAudio(MultipartFile file) throws IOException {
+        ByteArrayResource audio = new ByteArrayResource(file.getBytes()) {
+            @Override public String getFilename() {
+                return file.getOriginalFilename() == null ? "audio" : file.getOriginalFilename();
+            }
+        };
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(file.getContentType() == null
+                ? MediaType.APPLICATION_OCTET_STREAM
+                : MediaType.parseMediaType(file.getContentType()));
+        form.add("file", new HttpEntity<>(audio, fileHeaders));
+        try {
+            return client.post().uri("/transcribe")
+                    .headers(this::addAuth)
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(form)
+                    .retrieve().body(JsonNode.class);
+        } catch (RestClientResponseException ex) {
+            throw new AudioTranscriptionException(ex.getStatusCode().value());
+        }
     }
 
     private void addAuth(HttpHeaders headers) {
